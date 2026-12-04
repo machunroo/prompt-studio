@@ -146,6 +146,21 @@ button.primary:hover{background:#cabbff}
 .pose-key span{display:inline-flex;align-items:center;gap:5px}
 .pose-key span::before{content:"";width:16px;border-top:2px solid #5bb9ae}
 .pose-key span:last-child::before{border-top:2px dashed #bba6fe}
+.project-title{width:clamp(142px,26vw,280px);min-width:0;padding:3px 5px;border:1px solid transparent;border-radius:3px;background:transparent;color:var(--ink);font-weight:750}
+.project-title:hover,.project-title:focus{border-color:#635776;background:#282733}
+.work-dialog{width:min(640px,calc(100vw - 24px))}
+.work-tabs{display:flex;gap:6px;padding:10px 12px 0}
+.work-tabs button[aria-pressed=true]{background:#44395c;border-color:#8e78bd}
+.work-panel{padding:10px 12px 14px}
+.work-list{display:grid;gap:7px;max-height:55dvh;overflow:auto}
+.template-choice,.history-title{display:grid;gap:3px;text-align:left}
+.template-choice{padding:9px 11px}
+.template-choice span,.history-title time{font-size:12px;color:var(--dim)}
+.history-item{display:flex;align-items:center;gap:6px;padding:5px;border:1px solid var(--line);border-radius:5px}
+.history-title{min-width:0;flex:1;background:transparent;border-color:transparent}
+.history-title strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.history-json{display:flex;justify-content:flex-end;margin-bottom:8px}
+@media(max-width:480px){.top{height:auto;min-height:43px;flex-wrap:wrap}.top-actions{gap:3px}.top-actions button{padding:4px 5px}}
 .size-field{margin:9px 0;grid-template-columns:minmax(0,1fr) auto;align-items:center}
 .size-field input[type=range]{grid-column:1/-1;padding:0;accent-color:var(--accent);cursor:ew-resize}
 .size-field output{font-variant-numeric:tabular-nums;color:var(--ink)}
@@ -196,15 +211,14 @@ button.primary:hover{background:#cabbff}
 <header class="top">
   <div class="brand"><span class="logo" aria-hidden="true">✧</span>프롬프트 스튜디오</div>
   <div class="menus">
-    <details><summary>파일</summary><div class="menu">
-      <button id="save-project-json">프로젝트 JSON 저장</button>
-      <button id="open-project-json">프로젝트 JSON 불러오기</button>
-      <button id="reset">예시 프로젝트 복원</button>
+    <details><summary>작업 불러오기</summary><div class="menu">
+      <button id="open-work-templates" aria-haspopup="dialog">템플릿</button>
+      <button id="open-work-history" aria-haspopup="dialog">작업내역</button>
     </div></details>
     <details><summary>레이어</summary><div class="menu"><button id="menu-duplicate">선택 레이어 복제</button></div></details>
     <details><summary>보기</summary><div class="menu"><button id="menu-fit">캔버스 맞춤</button><button id="menu-preview" aria-controls="preview" aria-expanded="true">미리보기 접기</button></div></details>
   </div>
-  <div class="top-actions"><button class="primary" id="generate">✦ 프롬프트 생성</button></div>
+  <div class="top-actions"><button id="save-project-json">작업 저장</button><button class="primary" id="generate">✦ 프롬프트 생성</button></div>
 </header>
 <div class="options"><span class="option-label">캔버스</span><div class="view-controls"><button id="minus" aria-label="축소">−</button><output id="zoom"></output><button id="plus" aria-label="확대">+</button><button id="fit">맞춤</button></div></div>
 <main class="shell" id="workspace">
@@ -224,7 +238,7 @@ button.primary:hover{background:#cabbff}
     </div>
   </aside>
   <section class="center" aria-label="프롬프트 작업 영역">
-    <div class="documents"><h2 class="project"><span aria-hidden="true">▧</span> 한강의 블루아워</h2></div>
+    <div class="documents"><div class="project"><span aria-hidden="true">▧</span><input class="project-title" id="project-title" aria-label="작업 제목" title="작업 제목을 편집하세요" maxlength="75" spellcheck="false" placeholder="제목 없는 작업"></div></div>
     <div class="board-scroll" id="viewport"><div class="extent" id="extent"><div class="board" id="board" aria-label="레이어 배치 캔버스"></div></div></div>
     <section class="preview" id="preview" aria-label="프롬프트 미리보기"><div class="section-head"><h2>프롬프트 미리보기</h2><div class="preview-actions"><button id="open-pose-guide" aria-haspopup="dialog">포즈 가이드</button><button id="copy">복사</button><button id="toggle-preview" aria-controls="prompt" aria-expanded="true">접기</button></div></div><pre id="prompt" tabindex="0"></pre></section>
   </section>
@@ -244,6 +258,18 @@ button.primary:hover{background:#cabbff}
   </aside>
 </main>
 <input type="file" id="project-json-input" accept=".json,application/json" aria-label="프롬프트 스튜디오 프로젝트 JSON" hidden>
+<dialog class="pose-dialog work-dialog" id="work-dialog" aria-labelledby="work-dialog-title">
+  <div class="section-head"><h2 id="work-dialog-title">작업 불러오기</h2><form method="dialog"><button>닫기</button></form></div>
+  <div class="work-tabs" aria-label="작업 불러오기 유형">
+    <button type="button" id="templates-view" aria-pressed="true" aria-controls="templates-panel">템플릿</button>
+    <button type="button" id="history-view" aria-pressed="false" aria-controls="history-panel">작업내역</button>
+  </div>
+  <section class="work-panel" id="templates-panel" aria-label="인물·배경·장면 템플릿"><div class="work-list" id="template-list"></div></section>
+  <section class="work-panel" id="history-panel" aria-label="저장한 작업" hidden>
+    <div class="history-json"><button type="button" id="open-project-json">JSON 파일 불러오기</button></div>
+    <div class="work-list" id="work-history-list"></div>
+  </section>
+</dialog>
 <dialog class="pose-dialog" id="pose-dialog" aria-labelledby="pose-title">
   <div class="section-head">
     <h2 id="pose-title">포즈 가이드</h2>
@@ -389,11 +415,70 @@ const legacyKey = 'prompt-studio:project:v1';
 const guideVisibilityKey = 'prompt-studio:guide-visibility:v1';
 const projectFileFormat = 'prompt-studio';
 const projectFileVersion = 1;
+const defaultWorkTitle = '한강의 블루아워';
+const workTitleKey = 'prompt-studio:work-title:v1';
+const workHistoryKey = 'prompt-studio:work-history:v1';
+const workTemplates = [
+  {
+    title:defaultWorkTitle, summary:'필름 카메라를 멘 인물 · 강변 공원 · 새벽 자연광',
+    people:[{portrait:2, at:[344,257], body:58, gaze:35,
+      subject:{'직업·전문 역할':'모델','나이·연령대':'20대','국적':'대한민국','성별·젠더 표현':'여성','분위기':'맑고 청초한 분위기'},
+      outfit:{'의상':'아이보리 니트 카디건','소품':'목에 건 빈티지 필름 카메라'},
+      pose:{'자세':'고개를 살짝 기울인 자세'}}],
+    backgrounds:[{icon:'park',at:[110,67],fields:{'장소':'한강 공원 벤치','시간과 분위기':'새벽녘 맑고 푸른 블루아워','배경 디테일':'물 위에 번지는 잔물결'}}],
+    scene:{frame:{'샷 크기':'미디엄 샷 (허리 위)','앵글':'오른쪽 45도 사선'},lens:{'렌즈':'85mm 인물 단렌즈','조리개와 심도':'f/2.0 얕은 심도'},
+      light:{'광원 방향':'흐린 하늘의 자연 확산광','빛의 색·색온도':'차가운 푸른빛'},texture:{'실사 표현':'35mm 필름 사진','색감·후처리':'차분한 저채도 색감'}}
+  },
+  {
+    title:'눈 내리는 캠퍼스', summary:'세 사람 · 캠퍼스 잔디광장 · 하이 앵글',
+    people:[
+      {portrait:4,at:[95,305],body:337,gaze:337,subject:{'생활 역할·상황':'대학생','활동·취미':'야외 공연 관람'},outfit:{'의상':'린넨 원피스'}},
+      {portrait:14,at:[480,331],body:210,gaze:224,subject:{'생활 역할·상황':'대학생','활동·취미':'반려견과 산책'},outfit:{'의상':'더플코트와 케이블 니트'}},
+      {portrait:2,at:[418,120],body:119,gaze:147,subject:{'생활 역할·상황':'대학생','분위기':'여유롭고 느긋한 분위기'},outfit:{'의상':'캐멀 울 코트와 터틀넥 원피스'}}
+    ],
+    backgrounds:[{icon:'park',at:[154,47],fields:{'장소':'캠퍼스 잔디광장','시간과 분위기':'주말의 여유로운 분위기','날씨·계절':'눈이 내리는 날','배경 디테일':'완만한 잔디 경사와 유리 외벽의 캠퍼스 건물'}}],
+    scene:{frame:{'샷 크기':'환경 인물 샷','앵글':'가벼운 하이 앵글'},lens:{'렌즈':'70mm 준망원 렌즈','조리개와 심도':'f/11 배경까지 넓은 초점'},
+      light:{'광원 방향':'정면의 부드러운 확산광','빛의 색·색온도':'차가운 푸른빛'},texture:{'재질':'뿌연 유리','실사 표현':'35mm 필름 사진'}}
+  },
+  {
+    title:'퇴근길 네온 거리', summary:'마주 보는 두 직장인 · 비 내리는 도심 · 네온 반사',
+    people:[
+      {portrait:1,at:[183,300],body:0,gaze:0,subject:{'생활 역할·상황':'퇴근길의 직장인','분위기':'도회적이고 세련된 분위기'},outfit:{'의상':'네이비 투피스 정장'}},
+      {portrait:12,at:[434,300],body:180,gaze:180,subject:{'생활 역할·상황':'퇴근길의 직장인','분위기':'차분하고 우아한 분위기'},outfit:{'의상':'베이지 팬츠 수트'}}
+    ],
+    backgrounds:[{icon:'city',at:[314,56],fields:{'장소':'고층 건물이 늘어선 도심','시간과 분위기':'네온이 밝힌 밤거리','날씨·계절':'이슬비','배경 디테일':'젖은 아스팔트의 반사'}}],
+    scene:{frame:{'샷 크기':'두 인물 샷','프레이밍':'소실점 중심 구도'},lens:{'렌즈':'35mm 단렌즈','초점·보케':'밤거리 조명의 컬러 보케'},
+      light:{'광원 방향':'네온사인의 빛','빛의 색·색온도':'분홍빛 네온'},texture:{'실사 표현':'현장 스냅 사진','색감·후처리':'따뜻한 하이라이트와 차가운 그림자'}}
+  },
+  {
+    title:'해 질 녘 해변', summary:'해변을 걷는 여행객 · 파도와 노을 · 전신 구도',
+    people:[{portrait:9,at:[212,304],body:338,gaze:320,
+      subject:{'생활 역할·상황':'여행객','활동·취미':'산책','분위기':'여유롭고 느긋한 분위기'},
+      outfit:{'의상':'하와이안 셔츠와 린넨 쇼츠'},pose:{'자세':'바닷가를 천천히 걷는 자세'}}],
+    backgrounds:[{icon:'beach',at:[496,125],fields:{'장소':'파도가 밀려오는 해변','시간과 분위기':'따뜻한 해 질 녘','배경 디테일':'물 위에 번지는 잔물결'}}],
+    scene:{frame:{'샷 크기':'전신 샷','프레이밍':'시선 방향에 여백'},lens:{'렌즈':'50mm 표준 단렌즈','조리개와 심도':'f/5.6 중간 심도'},
+      light:{'광원 방향':'뒤에서 비추는 역광','빛의 색·색온도':'따뜻한 황금빛'},texture:{'실사 표현':'여행 다큐멘터리 사진','색감·후처리':'따뜻한 필름 색감'}}
+  },
+  {
+    title:'숲속 캠핑 일러스트', summary:'두 캠퍼 · 숲과 텐트 · 수채화',
+    people:[
+      {portrait:7,at:[170,310],body:24,gaze:343,subject:{'활동·취미':'캠핑','분위기':'편안하고 친근한 분위기'},outfit:{'의상':'캠핑용 플리스 풀오버와 면 카고'}},
+      {portrait:5,at:[417,318],body:166,gaze:198,subject:{'활동·취미':'캠핑','분위기':'차분한 분위기'},outfit:{'의상':'경량 패딩 베스트와 플란넬 셔츠'}}
+    ],
+    backgrounds:[
+      {icon:'forest',at:[114,60],fields:{'장소':'초록이 우거진 숲길','날씨·계절':'잔잔한 안개'}},
+      {icon:'tent',at:[474,111],fields:{'장소':'숲속 캠핑장','시간과 분위기':'해가 막 떠오른 아침','배경 디테일':'바람에 흔들리는 나뭇잎'}}
+    ],
+    scene:{frame:{'샷 크기':'와이드 샷','프레이밍':'전경과 배경의 층이 분명한 구도'},lens:{'렌즈':'28mm 광각 단렌즈','조리개와 심도':'f/8 깊은 심도'},
+      light:{'광원 방향':'나뭇잎 사이로 드는 얼룩진 햇빛','빛의 색·색온도':'따뜻한 황금빛'},texture:{'일러스트 화풍':'종이 결과 번짐을 살린 수채화 일러스트','색감·후처리':'은은한 파스텔'}}
+  }
+];
 const $ = id => document.getElementById(id);
 const board = $('board');
 const viewport = $('viewport');
 const width = 720, height = 544, cardWidth = 208, cardHeight = 121;
 let layers = load(), selected = layers[0]?.id, scale = 1, followingFit = true, toastTimer;
+let projectTitle = loadWorkTitle();
 
 function fieldValues(type, sample) {
   return types[type].fields.map(([,example,choices]) => sample || choices ? example : '');
@@ -516,7 +601,21 @@ function validProjectLayer(layer) {
   }
   return layer.type === 'setting' ? hasBackground(layer) : sceneTypes.includes(layer.type);
 }
-function parseProjectFile(text) {
+function cleanWorkTitle(value, fallback = '제목 없는 작업') {
+  return (typeof value === 'string' ? value.trim().slice(0, 75) : '') || fallback;
+}
+function loadWorkTitle() {
+  try { return cleanWorkTitle(localStorage.getItem(workTitleKey), defaultWorkTitle); }
+  catch { return defaultWorkTitle; }
+}
+function saveWorkTitle() {
+  try { localStorage.setItem(workTitleKey, projectTitle); } catch {}
+}
+function syncWorkTitle() {
+  $('project-title').value = projectTitle;
+  document.title = projectTitle + ' · 프롬프트 스튜디오';
+}
+function parseProjectFile(text, fallbackTitle) {
   const project = JSON.parse(text.replace(/^\uFEFF/, ''));
   if (!record(project) || project.format !== projectFileFormat || project.version !== projectFileVersion ||
     !Array.isArray(project.layers) || !project.layers.every(validProjectLayer) ||
@@ -528,20 +627,62 @@ function parseProjectFile(text) {
     if (isCanvasObject(layer)) place(layer, layer.x, layer.y);
   }
   return {
+    title:cleanWorkTitle(project.title, fallbackTitle),
+    savedAt:typeof project.savedAt === 'string' && Number.isFinite(Date.parse(project.savedAt))
+      ? new Date(project.savedAt).toISOString() : undefined,
     layers:restored,
     selectedLayerId:restored.some(layer => layer.id === project.selectedLayerId)
       ? project.selectedLayerId : restored[0]?.id,
     guideVisibility:record(project.guideVisibility) ? project.guideVisibility : {}
   };
 }
-function exportProjectJSON() {
-  return JSON.stringify({
+function snapshotProject() {
+  return {
     format:projectFileFormat,
     version:projectFileVersion,
+    title:projectTitle,
+    savedAt:new Date().toISOString(),
     layers,
     selectedLayerId:selected ?? null,
     guideVisibility
-  }, null, 2);
+  };
+}
+function projectFilename(title) {
+  let safe = title.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-').replace(/[. ]+$/g, '');
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(safe)) safe = '작업-' + safe;
+  return (safe || '제목 없는 작업') + '.json';
+}
+function downloadProjectJSON(project) {
+  const blob = new Blob([JSON.stringify(project, null, 2)], {type:'application/json;charset=utf-8'});
+  downloadFile(blob, projectFilename(project.title));
+}
+function templateFieldValues(type, fields = {}) {
+  return types[type].fields.map(([name]) => fields[name] ? [fields[name]] : '');
+}
+function createTemplateProject(template) {
+  const preset = template.people.map(person => {
+    const layer = makeLayer('subject', 0, false, person.portrait);
+    layer.values = templateFieldValues('subject', person.subject);
+    for (const group of personGroups.slice(1)) layer.attributes[group] = templateFieldValues(group, person[group]);
+    layer.bodyAngle = person.body;
+    layer.gazeAngle = person.gaze;
+    place(layer, ...person.at);
+    return layer;
+  });
+  for (const background of template.backgrounds) {
+    const layer = makeLayer('setting', preset.length);
+    layer.background = background.icon;
+    layer.values = templateFieldValues('setting', background.fields);
+    place(layer, ...background.at);
+    preset.push(layer);
+  }
+  for (const [type, fields] of Object.entries(template.scene)) {
+    const layer = makeLayer(type, preset.length);
+    layer.values = templateFieldValues(type, fields);
+    preset.push(layer);
+  }
+  for (const type of ['engine', 'negative']) preset.push(makeLayer(type, preset.length, true));
+  return {title:template.title, layers:preset, selectedLayerId:preset[0]?.id, guideVisibility:{}};
 }
 function downloadFile(blob, filename) {
   const url = URL.createObjectURL(blob);
@@ -1620,11 +1761,104 @@ for (const kind of Object.keys(directionGuides)) {
   };
 }
 const projectFileInput = $('project-json-input');
+const workDialog = $('work-dialog');
+const historyDate = new Intl.DateTimeFormat('ko-KR', {dateStyle:'medium',timeStyle:'medium'});
+let workHistory = readWorkHistory();
 let importRequest = 0;
+function readWorkHistory() {
+  try {
+    const entries = JSON.parse(localStorage.getItem(workHistoryKey));
+    if (Array.isArray(entries)) {
+      return entries.filter(entry => record(entry) && record(entry.project) &&
+        typeof entry.project.title === 'string' && typeof entry.project.savedAt === 'string' &&
+        Number.isFinite(Date.parse(entry.project.savedAt)));
+    }
+  } catch {}
+  return [];
+}
+function rememberWork(project) {
+  const copy = JSON.parse(JSON.stringify(project));
+  const next = [{project:copy}, ...readWorkHistory()];
+  try {
+    localStorage.setItem(workHistoryKey, JSON.stringify(next));
+    workHistory = next;
+    return true;
+  } catch { return false; }
+}
+function sameWork(project) {
+  return project.title === projectTitle && JSON.stringify(project.layers) === JSON.stringify(layers);
+}
+function replaceWork(project) {
+  if (layers.length && !sameWork(project) && !workHistory.some(entry => sameWork(entry.project)) &&
+    !confirm('저장하지 않은 현재 작업을 다른 작업으로 바꿀까요?')) return false;
+  layers = project.layers;
+  selected = project.selectedLayerId;
+  projectTitle = project.title;
+  syncWorkTitle();
+  saveWorkTitle();
+  for (const kind of Object.keys(directionGuides)) {
+    if (typeof project.guideVisibility[kind] === 'boolean') showGuides(kind, project.guideVisibility[kind]);
+  }
+  saveGuideVisibility();
+  render();
+  if (workDialog.open) workDialog.close();
+  return true;
+}
+function renderWorkHistory() {
+  workHistory = readWorkHistory();
+  const list = $('work-history-list');
+  list.replaceChildren();
+  if (!workHistory.length) {
+    list.append(node('p', 'hint', '저장된 작업이 없습니다.'));
+    return;
+  }
+  const sorted = [...workHistory].sort((first, second) => second.project.savedAt.localeCompare(first.project.savedAt));
+  for (const {project} of sorted) {
+    const row = node('div', 'history-item');
+    const open = button('', () => {
+      try {
+        if (replaceWork(parseProjectFile(JSON.stringify(project)))) notify('저장한 작업을 불러왔습니다.');
+      } catch { notify('이 작업내역을 읽을 수 없습니다.'); }
+    }, 'history-title');
+    open.append(node('strong', '', project.title), node('time', '', historyDate.format(new Date(project.savedAt))));
+    const download = button('JSON 저장', () => downloadProjectJSON(project));
+    download.setAttribute('aria-label', project.title + ' JSON 저장');
+    row.append(open, download);
+    list.append(row);
+  }
+}
+function openWorkLibrary(view) {
+  for (const name of ['templates', 'history']) {
+    $(name + '-view').setAttribute('aria-pressed', name === view);
+    $(name + '-panel').hidden = name !== view;
+  }
+  if (view === 'history') renderWorkHistory();
+  if (!workDialog.open) workDialog.showModal();
+}
+for (const template of workTemplates) {
+  const choice = button('', () => {
+    if (replaceWork(createTemplateProject(template))) notify('템플릿을 불러왔습니다.');
+  }, 'template-choice');
+  choice.append(node('strong', '', template.title), node('span', '', template.summary));
+  $('template-list').append(choice);
+}
+$('open-work-templates').onclick = $('templates-view').onclick = () => openWorkLibrary('templates');
+$('open-work-history').onclick = $('history-view').onclick = () => openWorkLibrary('history');
+$('project-title').oninput = event => {
+  projectTitle = cleanWorkTitle(event.target.value);
+  document.title = projectTitle + ' · 프롬프트 스튜디오';
+  saveWorkTitle();
+};
+$('project-title').onblur = syncWorkTitle;
+$('project-title').onkeydown = event => {
+  if (event.key === 'Enter' && !event.isComposing) $('project-title').blur();
+};
+syncWorkTitle();
 $('save-project-json').onclick = () => {
-  const blob = new Blob([exportProjectJSON()], {type:'application/json;charset=utf-8'});
-  downloadFile(blob, '프롬프트-스튜디오-프로젝트.json');
-  notify('프로젝트 JSON을 저장했습니다.');
+  const project = snapshotProject();
+  const remembered = rememberWork(project);
+  downloadProjectJSON(project);
+  notify(remembered ? '작업내역과 JSON 파일에 저장했습니다.' : 'JSON 파일을 저장했습니다. 작업내역을 저장할 공간이 부족합니다.');
 };
 $('open-project-json').onclick = () => projectFileInput.click();
 projectFileInput.onchange = async () => {
@@ -1634,31 +1868,18 @@ projectFileInput.onchange = async () => {
   const request = ++importRequest;
   let project;
   try {
-    project = parseProjectFile(await file.text());
+    project = parseProjectFile(await file.text(), cleanWorkTitle(file.name?.replace(/\.json$/i, '')));
   } catch {
     if (request === importRequest) notify('프롬프트 스튜디오 프로젝트 JSON을 읽을 수 없습니다.');
     return;
   }
-  if (request !== importRequest) return;
-  if (layers.length && JSON.stringify(layers) !== JSON.stringify(project.layers) &&
-    !confirm('현재 작업을 이 JSON 파일의 내용으로 바꿀까요?')) return;
-  layers = project.layers;
-  selected = project.selectedLayerId;
-  for (const kind of Object.keys(directionGuides)) {
-    if (typeof project.guideVisibility[kind] === 'boolean') showGuides(kind, project.guideVisibility[kind]);
-  }
-  saveGuideVisibility();
-  render();
-  notify('프로젝트를 불러왔습니다.');
+  if (request !== importRequest || !replaceWork(project)) return;
+  const snapshot = snapshotProject();
+  if (project.savedAt) snapshot.savedAt = project.savedAt;
+  const remembered = rememberWork(snapshot);
+  notify(remembered ? 'JSON 작업을 불러왔습니다.' : 'JSON 작업을 불러왔습니다. 작업내역을 저장할 공간이 부족합니다.');
 };
 new ResizeObserver(() => { if (followingFit) fit(); }).observe(viewport);
-$('reset').onclick = () => {
-  if (!confirm('편집한 작업을 지우고 예시 프로젝트를 복원할까요?')) return;
-  layers = samples();
-  selected = layers[0].id;
-  render();
-  notify('예시 프로젝트를 복원했습니다.');
-};
 $('generate').onclick = () => {
   setPreview(true);
   updatePrompt();
