@@ -220,7 +220,7 @@ button.primary:hover{background:#cabbff}
     <details><summary>레이어</summary><div class="menu"><button id="menu-duplicate">선택 레이어 복제</button></div></details>
     <details><summary>보기</summary><div class="menu"><button id="menu-fit">캔버스 맞춤</button><button id="menu-preview" aria-controls="preview" aria-expanded="true">미리보기 접기</button></div></details>
   </div>
-  <div class="top-actions"><button class="primary" id="generate">✦ 프롬프트 생성</button></div>
+  <div class="top-actions"><button type="button" id="new-work">새로 만들기</button><button class="primary" id="generate">✦ 프롬프트 생성</button></div>
 </header>
 <div class="options"><span class="option-label">캔버스</span><div class="view-controls"><button id="minus" aria-label="축소">−</button><output id="zoom"></output><button id="plus" aria-label="확대">+</button><button id="fit">맞춤</button></div></div>
 <main class="shell" id="workspace">
@@ -1885,6 +1885,19 @@ $('project-title').onkeydown = event => {
   if (event.key === 'Enter' && !event.isComposing) $('project-title').blur();
 };
 syncWorkTitle();
+$('new-work').onclick = () => {
+  if (!replaceWork({title:'제목 없는 작업', layers:[], selectedLayerId:undefined, guideVisibility:{gaze:true,body:true}})) return;
+  setPalette('people-tab');
+  setDockPanel(matchMedia('(max-width: 690px)').matches ? null : 'properties');
+  setPreview(true);
+  followingFit = true;
+  fit();
+  viewport.scrollLeft = 0;
+  viewport.scrollTop = 0;
+  const title = $('project-title');
+  title.focus();
+  title.select();
+};
 $('save-project-json').onclick = async () => {
   const button = $('save-project-json');
   button.disabled = true;
