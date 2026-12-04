@@ -196,7 +196,11 @@ button.primary:hover{background:#cabbff}
 <header class="top">
   <div class="brand"><span class="logo" aria-hidden="true">✧</span>프롬프트 스튜디오</div>
   <div class="menus">
-    <details><summary>파일</summary><div class="menu"><button id="reset">예시 프로젝트 복원</button></div></details>
+    <details><summary>파일</summary><div class="menu">
+      <button id="save-project-json">프로젝트 JSON 저장</button>
+      <button id="open-project-json">프로젝트 JSON 불러오기</button>
+      <button id="reset">예시 프로젝트 복원</button>
+    </div></details>
     <details><summary>레이어</summary><div class="menu"><button id="menu-duplicate">선택 레이어 복제</button></div></details>
     <details><summary>보기</summary><div class="menu"><button id="menu-fit">캔버스 맞춤</button><button id="menu-preview" aria-controls="preview" aria-expanded="true">미리보기 접기</button></div></details>
   </div>
@@ -239,6 +243,7 @@ button.primary:hover{background:#cabbff}
     </div>
   </aside>
 </main>
+<input type="file" id="project-json-input" accept=".json,application/json" aria-label="프롬프트 스튜디오 프로젝트 JSON" hidden>
 <dialog class="pose-dialog" id="pose-dialog" aria-labelledby="pose-title">
   <div class="section-head">
     <h2 id="pose-title">포즈 가이드</h2>
@@ -382,6 +387,8 @@ const sceneTypes = Object.keys(types).filter(type => type !== 'setting' && !pers
 const storageKey = 'prompt-studio:project:v2';
 const legacyKey = 'prompt-studio:project:v1';
 const guideVisibilityKey = 'prompt-studio:guide-visibility:v1';
+const projectFileFormat = 'prompt-studio';
+const projectFileVersion = 1;
 const $ = id => document.getElementById(id);
 const board = $('board');
 const viewport = $('viewport');
@@ -490,6 +497,61 @@ function load() {
 }
 function save() {
   try { localStorage.setItem(storageKey, JSON.stringify(layers)); } catch {}
+}
+function record(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+function validProjectValues(values, group) {
+  return Array.isArray(values) && values.length <= types[group].fields.length && values.every(value =>
+    value === null || typeof value === 'string' ||
+    (Array.isArray(value) && value.every(term => typeof term === 'string')));
+}
+function validProjectLayer(layer) {
+  if (!record(layer) || typeof layer.id !== 'string' || !layer.id.trim() ||
+    !Object.hasOwn(types, layer.type) || typeof layer.visible !== 'boolean' ||
+    !Number.isFinite(layer.x) || !Number.isFinite(layer.y) || !validProjectValues(layer.values, layer.type)) return false;
+  if (layer.type === 'subject') {
+    return record(layer.attributes) && personGroups.slice(1)
+      .every(group => validProjectValues(layer.attributes[group], group));
+  }
+  return layer.type === 'setting' ? hasBackground(layer) : sceneTypes.includes(layer.type);
+}
+function parseProjectFile(text) {
+  const project = JSON.parse(text.replace(/^\uFEFF/, ''));
+  if (!record(project) || project.format !== projectFileFormat || project.version !== projectFileVersion ||
+    !Array.isArray(project.layers) || !project.layers.every(validProjectLayer) ||
+    new Set(project.layers.map(layer => layer.id)).size !== project.layers.length) {
+    throw new Error('Unsupported project file');
+  }
+  const restored = project.layers;
+  for (const layer of restored) {
+    if (isCanvasObject(layer)) place(layer, layer.x, layer.y);
+  }
+  return {
+    layers:restored,
+    selectedLayerId:restored.some(layer => layer.id === project.selectedLayerId)
+      ? project.selectedLayerId : restored[0]?.id,
+    guideVisibility:record(project.guideVisibility) ? project.guideVisibility : {}
+  };
+}
+function exportProjectJSON() {
+  return JSON.stringify({
+    format:projectFileFormat,
+    version:projectFileVersion,
+    layers,
+    selectedLayerId:selected ?? null,
+    guideVisibility
+  }, null, 2);
+}
+function downloadFile(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = node('a');
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 function node(tag, cls, value) {
   const n = document.createElement(tag);
@@ -1538,6 +1600,9 @@ function loadGuideVisibility() {
 }
 const savedGuideVisibility = loadGuideVisibility();
 const guideVisibility = {};
+function saveGuideVisibility() {
+  try { localStorage.setItem(guideVisibilityKey, JSON.stringify(guideVisibility)); } catch {}
+}
 function showGuides(kind, visible) {
   guideVisibility[kind] = visible;
   board.classList.toggle('hide-' + kind, !visible);
@@ -1551,9 +1616,41 @@ for (const kind of Object.keys(directionGuides)) {
   $(kind + '-visibility').onclick = () => {
     showGuides(kind, !guideVisibility[kind]);
     renderCanvas();
-    try { localStorage.setItem(guideVisibilityKey, JSON.stringify(guideVisibility)); } catch {}
+    saveGuideVisibility();
   };
 }
+const projectFileInput = $('project-json-input');
+let importRequest = 0;
+$('save-project-json').onclick = () => {
+  const blob = new Blob([exportProjectJSON()], {type:'application/json;charset=utf-8'});
+  downloadFile(blob, '프롬프트-스튜디오-프로젝트.json');
+  notify('프로젝트 JSON을 저장했습니다.');
+};
+$('open-project-json').onclick = () => projectFileInput.click();
+projectFileInput.onchange = async () => {
+  const file = projectFileInput.files?.[0];
+  projectFileInput.value = '';
+  if (!file) return;
+  const request = ++importRequest;
+  let project;
+  try {
+    project = parseProjectFile(await file.text());
+  } catch {
+    if (request === importRequest) notify('프롬프트 스튜디오 프로젝트 JSON을 읽을 수 없습니다.');
+    return;
+  }
+  if (request !== importRequest) return;
+  if (layers.length && JSON.stringify(layers) !== JSON.stringify(project.layers) &&
+    !confirm('현재 작업을 이 JSON 파일의 내용으로 바꿀까요?')) return;
+  layers = project.layers;
+  selected = project.selectedLayerId;
+  for (const kind of Object.keys(directionGuides)) {
+    if (typeof project.guideVisibility[kind] === 'boolean') showGuides(kind, project.guideVisibility[kind]);
+  }
+  saveGuideVisibility();
+  render();
+  notify('프로젝트를 불러왔습니다.');
+};
 new ResizeObserver(() => { if (followingFit) fit(); }).observe(viewport);
 $('reset').onclick = () => {
   if (!confirm('편집한 작업을 지우고 예시 프로젝트를 복원할까요?')) return;
@@ -1582,14 +1679,7 @@ $('save-pose-guide').onclick = () => {
       notify('포즈 가이드 PNG를 저장할 수 없습니다.');
       return;
     }
-    const url = URL.createObjectURL(blob);
-    const link = node('a');
-    link.href = url;
-    link.download = '프롬프트-스튜디오-포즈-가이드.png';
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    downloadFile(blob, '프롬프트-스튜디오-포즈-가이드.png');
   }, 'image/png');
 };
 $('copy').onclick = async () => {
